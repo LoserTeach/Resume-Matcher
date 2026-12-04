@@ -1429,7 +1429,7 @@
     }
   },
   "tracker": {
-    "manage": "管理",
+    "manage": "处理",
     "manageDialog": {
       "title": "管理看板列",
       "description": "选择在看板上显示的阶段。",
