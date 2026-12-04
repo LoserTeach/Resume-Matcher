@@ -42,6 +42,36 @@ class ApplicationResponse(BaseModel):
     updated_at: str
 
 
+class ApplicationInterviewQuestionCreate(BaseModel):
+    """Record one manually entered interview question."""
+
+    question: str = Field(min_length=1)
+
+    @field_validator("question")
+    @classmethod
+    def normalize_question(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Question cannot be empty")
+        return value
+
+
+class ApplicationInterviewQuestionResponse(BaseModel):
+    """One recorded question and the application it came from."""
+
+    question_id: str
+    application_id: str
+    question: str
+    company: str | None = None
+    role: str | None = None
+
+
+class ApplicationInterviewQuestionListResponse(BaseModel):
+    """All recorded questions across applications."""
+
+    questions: list[ApplicationInterviewQuestionResponse]
+
+
 class ApplicationDetailResponse(ApplicationResponse):
     """A card plus the embedded job description and applied resume.
 
@@ -51,6 +81,9 @@ class ApplicationDetailResponse(ApplicationResponse):
 
     job_content: str | None = None
     resume: dict[str, Any] | None = None
+    interview_questions: list[ApplicationInterviewQuestionResponse] = Field(
+        default_factory=list
+    )
 
 
 class ApplicationListResponse(BaseModel):

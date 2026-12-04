@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { SpinnerGap, PencilSimple } from '@phosphor-icons/react';
+import { SpinnerGap, PencilSimple, Trash } from '@phosphor-icons/react';
 import {
   Dialog,
   DialogBody,
@@ -21,7 +21,13 @@ import { StatusIndicator } from '@/components/ui/status-indicator';
 import { FollowUpPanel } from '@/components/tracker/follow-up-panel';
 import { useTranslations } from '@/lib/i18n';
 import { formatDate } from '@/lib/format-date';
-import { getApplicationDetail, updateApplication, type ApplicationDetail } from '@/lib/api/tracker';
+import {
+  addInterviewQuestion,
+  deleteInterviewQuestion,
+  getApplicationDetail,
+  updateApplication,
+  type ApplicationDetail,
+} from '@/lib/api/tracker';
 
 interface CardDetailModalProps {
   applicationId: string | null;
@@ -60,6 +66,10 @@ export function CardDetailModal({
   const [notes, setNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
+  const [question, setQuestion] = useState('');
+  const [savingQuestion, setSavingQuestion] = useState(false);
+  const [deletingQuestionId, setDeletingQuestionId] = useState<string | null>(null);
+  const [questionError, setQuestionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !applicationId) {
@@ -75,6 +85,9 @@ export function CardDetailModal({
         setInterviewAt(toDateTimeLocalValue(data.interview_at));
         setNotes(data.notes ?? '');
         setNotesError(null);
+        setQuestion('');
+        setDeletingQuestionId(null);
+        setQuestionError(null);
       })
       .catch(() => {
         if (!cancelled) setDetail(null);
@@ -88,7 +101,7 @@ export function CardDetailModal({
   }, [open, applicationId]);
 
   // Keep textarea Enter from bubbling to dialog/global handlers.
-  const handleNotesKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter') e.stopPropagation();
   };
 
@@ -111,6 +124,53 @@ export function CardDetailModal({
       setNotesError(t('common.error'));
     } finally {
       setSavingNotes(false);
+    }
+  };
+
+  const handleAddQuestion = async () => {
+    if (!applicationId || !question.trim()) return;
+    const targetId = applicationId;
+    setSavingQuestion(true);
+    setQuestionError(null);
+    try {
+      const created = await addInterviewQuestion(targetId, question.trim());
+      setDetail((current) =>
+        current?.application_id === targetId
+          ? {
+              ...current,
+              interview_questions: [created, ...(current.interview_questions ?? [])],
+            }
+          : current
+      );
+      setQuestion('');
+    } catch {
+      setQuestionError(t('tracker.questions.addFailed'));
+    } finally {
+      setSavingQuestion(false);
+    }
+  };
+
+  const handleDeleteQuestion = async (questionId: string) => {
+    if (!applicationId) return;
+    const targetId = applicationId;
+    setDeletingQuestionId(questionId);
+    setQuestionError(null);
+    try {
+      await deleteInterviewQuestion(targetId, questionId);
+      setDetail((current) =>
+        current?.application_id === targetId
+          ? {
+              ...current,
+              interview_questions: (current.interview_questions ?? []).filter(
+                (item) => item.question_id !== questionId
+              ),
+            }
+          : current
+      );
+    } catch {
+      setQuestionError(t('tracker.questions.deleteFailed'));
+    } finally {
+      setDeletingQuestionId(null);
     }
   };
 
@@ -169,7 +229,7 @@ export function CardDetailModal({
                   id="card-notes"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  onKeyDown={handleNotesKeyDown}
+                  onKeyDown={handleTextareaKeyDown}
                   placeholder={t('tracker.modal.notesPlaceholder')}
                   rows={3}
                 />
@@ -193,6 +253,71 @@ export function CardDetailModal({
                           ? 'tracker.modal.saveDetails'
                           : 'tracker.modal.saveNotes'
                       )
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="interview-question">{t('tracker.questions.currentTitle')}</Label>
+                {(detail.interview_questions ?? []).length > 0 ? (
+                  <ul className="space-y-2">
+                    {detail.interview_questions.map((item) => (
+                      <li
+                        key={item.question_id}
+                        className="flex items-start gap-3 border border-ink bg-canvas p-3 shadow-sw-nested"
+                      >
+                        <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm text-ink-soft">
+                          {item.question}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => handleDeleteQuestion(item.question_id)}
+                          disabled={deletingQuestionId === item.question_id}
+                          aria-label={t('tracker.questions.deleteAria', {
+                            question: item.question,
+                          })}
+                        >
+                          {deletingQuestionId === item.question_id ? (
+                            <SpinnerGap aria-hidden="true" className="animate-spin" />
+                          ) : (
+                            <Trash aria-hidden="true" />
+                          )}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="font-mono text-xs text-steel">
+                    {t('tracker.questions.currentEmpty')}
+                  </p>
+                )}
+                <Textarea
+                  id="interview-question"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  onKeyDown={handleTextareaKeyDown}
+                  placeholder={t('tracker.questions.placeholder')}
+                  rows={2}
+                />
+                {questionError && <Alert tone="error">{questionError}</Alert>}
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleAddQuestion}
+                    disabled={savingQuestion || !question.trim()}
+                  >
+                    {savingQuestion ? (
+                      <>
+                        <SpinnerGap aria-hidden="true" className="animate-spin" />
+                        {t('tracker.questions.adding')}
+                      </>
+                    ) : (
+                      t('tracker.questions.add')
                     )}
                   </Button>
                 </div>

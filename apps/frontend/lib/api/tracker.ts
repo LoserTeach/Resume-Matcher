@@ -40,6 +40,19 @@ export interface ApplicationDetail extends Application {
   job_content: string | null;
   // The applied/tailored resume record (null when it has been deleted).
   resume: Record<string, unknown> | null;
+  interview_questions: ApplicationInterviewQuestion[];
+}
+
+export interface ApplicationInterviewQuestion {
+  question_id: string;
+  application_id: string;
+  question: string;
+  company: string | null;
+  role: string | null;
+}
+
+export interface ApplicationInterviewQuestionListResponse {
+  questions: ApplicationInterviewQuestion[];
 }
 
 export type ApplicationColumns = Record<ApplicationStatus, Application[]>;
@@ -123,6 +136,31 @@ export async function createApplication(payload: ManualApplicationCreate): Promi
 export async function getApplicationDetail(id: string): Promise<ApplicationDetail> {
   const res = await apiFetch(`/applications/${id}`, { credentials: 'include' });
   return asJson<ApplicationDetail>(res, 'Failed to load application');
+}
+
+export async function listInterviewQuestions(): Promise<ApplicationInterviewQuestion[]> {
+  const res = await apiFetch('/applications/interview-questions', { credentials: 'include' });
+  const data = await asJson<ApplicationInterviewQuestionListResponse>(
+    res,
+    'Failed to load interview questions'
+  );
+  return data.questions;
+}
+
+export async function addInterviewQuestion(
+  applicationId: string,
+  question: string
+): Promise<ApplicationInterviewQuestion> {
+  const res = await apiPost(`/applications/${applicationId}/interview-questions`, { question });
+  return asJson<ApplicationInterviewQuestion>(res, 'Failed to add interview question');
+}
+
+export async function deleteInterviewQuestion(
+  applicationId: string,
+  questionId: string
+): Promise<void> {
+  const res = await apiDelete(`/applications/${applicationId}/interview-questions/${questionId}`);
+  await asJson<ApplicationActionResponse>(res, 'Failed to delete interview question');
 }
 
 // Update one card (status/position/notes/company/role/applied_at/interview_at).

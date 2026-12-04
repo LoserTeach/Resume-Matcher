@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { CardDetailModal } from '@/components/tracker/card-detail-modal';
 import { ManualAddApplicationDialog } from '@/components/tracker/manual-add-application-dialog';
 import {
+  addInterviewQuestion,
   createApplication,
+  deleteInterviewQuestion,
   getApplicationDetail,
   updateApplication,
   type ApplicationDetail,
@@ -20,6 +22,8 @@ vi.mock('@/lib/api/tracker', async (importOriginal) => ({
   getApplicationDetail: vi.fn(),
   createApplication: vi.fn(),
   updateApplication: vi.fn(),
+  addInterviewQuestion: vi.fn(),
+  deleteInterviewQuestion: vi.fn(),
 }));
 
 const resume: ResumeListItem = {
@@ -50,6 +54,7 @@ const detail: ApplicationDetail = {
   updated_at: '2026-01-01T00:00:00Z',
   job_content: 'Build things.',
   resume: null,
+  interview_questions: [],
 };
 
 describe('ManualAddApplicationDialog', () => {
@@ -169,5 +174,58 @@ describe('CardDetailModal', () => {
     );
     expect(screen.getByText(expected)).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('tracker.modal.resumeUnavailable');
+  });
+
+  it('adds a question without changing the application state', async () => {
+    vi.mocked(getApplicationDetail).mockResolvedValue(detail);
+    vi.mocked(addInterviewQuestion).mockResolvedValue({
+      question_id: 'q1',
+      application_id: 'a1',
+      question: 'How do you handle conflicting priorities?',
+      company: 'ACME',
+      role: 'Engineer',
+    });
+    render(<CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={vi.fn()} />);
+
+    fireEvent.change(
+      await screen.findByRole('textbox', { name: 'tracker.questions.currentTitle' }),
+      {
+        target: { value: '  How do you handle conflicting priorities?  ' },
+      }
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'tracker.questions.add' }));
+
+    expect(
+      await screen.findByText('How do you handle conflicting priorities?')
+    ).toBeInTheDocument();
+    expect(addInterviewQuestion).toHaveBeenCalledWith(
+      'a1',
+      'How do you handle conflicting priorities?'
+    );
+    expect(screen.getByText('tracker.columns.interview')).toBeInTheDocument();
+  });
+
+  it('deletes a question while keeping the interview time intact', async () => {
+    const question = {
+      question_id: 'q1',
+      application_id: 'a1',
+      question: 'Why this team?',
+      company: 'ACME',
+      role: 'Engineer',
+    };
+    vi.mocked(getApplicationDetail).mockResolvedValue({
+      ...detail,
+      interview_at: '2026-12-10T06:30:00.000Z',
+      interview_questions: [question],
+    });
+    vi.mocked(deleteInterviewQuestion).mockResolvedValue();
+    render(<CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={vi.fn()} />);
+
+    expect(await screen.findByText('Why this team?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'tracker.questions.deleteAria' }));
+
+    await waitFor(() => expect(screen.queryByText('Why this team?')).not.toBeInTheDocument());
+    expect(deleteInterviewQuestion).toHaveBeenCalledWith('a1', 'q1');
+    expect(screen.getByLabelText('tracker.modal.interviewTime')).toHaveValue('2026-12-10T14:30');
   });
 });

@@ -14,6 +14,9 @@ from app.schemas import (
     APPLICATION_STATUS_ORDER,
     ApplicationActionResponse,
     ApplicationDetailResponse,
+    ApplicationInterviewQuestionCreate,
+    ApplicationInterviewQuestionListResponse,
+    ApplicationInterviewQuestionResponse,
     ApplicationListResponse,
     ApplicationResponse,
     ApplicationUpdate,
@@ -72,6 +75,27 @@ async def list_applications() -> ApplicationListResponse:
     return ApplicationListResponse(columns=_group_by_status(applications))
 
 
+@router.get(
+    "/interview-questions",
+    response_model=ApplicationInterviewQuestionListResponse,
+)
+async def list_interview_questions() -> ApplicationInterviewQuestionListResponse:
+    """List every recorded interview question with its application source."""
+    try:
+        questions = await db.list_interview_questions()
+    except DatabaseBusyError:
+        raise
+    except Exception as e:
+        logger.error("Failed to list interview questions: %s", e)
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to load interview questions. Please try again.",
+        )
+    return ApplicationInterviewQuestionListResponse(
+        questions=[ApplicationInterviewQuestionResponse(**q) for q in questions]
+    )
+
+
 @router.post("", response_model=ApplicationResponse)
 async def create_application(request: ManualApplicationCreate) -> ApplicationResponse:
     """Manually add a card from a pasted job description.
@@ -107,6 +131,61 @@ async def create_application(request: ManualApplicationCreate) -> ApplicationRes
     return ApplicationResponse(**application)
 
 
+@router.post(
+    "/{application_id}/interview-questions",
+    response_model=ApplicationInterviewQuestionResponse,
+)
+async def create_interview_question(
+    application_id: str, request: ApplicationInterviewQuestionCreate
+) -> ApplicationInterviewQuestionResponse:
+    """Record one manual interview question against a tracker card."""
+    try:
+        question = await db.create_interview_question(application_id, request.question)
+    except DatabaseBusyError:
+        raise
+    except Exception as e:
+        logger.error(
+            "Failed to create interview question for application %s: %s",
+            application_id,
+            e,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to add interview question. Please try again.",
+        )
+    if question is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+    return ApplicationInterviewQuestionResponse(**question)
+
+
+@router.delete(
+    "/{application_id}/interview-questions/{question_id}",
+    response_model=ApplicationActionResponse,
+)
+async def delete_interview_question(
+    application_id: str, question_id: str
+) -> ApplicationActionResponse:
+    """Delete one interview question from its application."""
+    try:
+        deleted = await db.delete_interview_question(application_id, question_id)
+    except DatabaseBusyError:
+        raise
+    except Exception as e:
+        logger.error(
+            "Failed to delete interview question %s from application %s: %s",
+            question_id,
+            application_id,
+            e,
+        )
+        raise HTTPException(
+            status_code=500,
+            detail="Failed to delete interview question. Please try again.",
+        )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Interview question not found")
+    return ApplicationActionResponse(message="Interview question deleted", affected=1)
+
+
 @router.get("/{application_id}", response_model=ApplicationDetailResponse)
 async def get_application_detail(application_id: str) -> ApplicationDetailResponse:
     """Get a card with its embedded JD and applied resume (one round-trip).
@@ -119,11 +198,13 @@ async def get_application_detail(application_id: str) -> ApplicationDetailRespon
 
     job_content: str | None = None
     resume: dict[str, Any] | None = None
+    interview_questions: list[dict[str, Any]] = []
     try:
         job = await db.get_job(application["job_id"])
         if job:
             job_content = job.get("content")
         resume = await db.get_resume(application["resume_id"])
+        interview_questions = await db.list_interview_questions(application_id)
     except DatabaseBusyError:
         raise
     except Exception as e:
@@ -131,7 +212,10 @@ async def get_application_detail(application_id: str) -> ApplicationDetailRespon
         logger.warning("Failed to load detail context for %s: %s", application_id, e)
 
     return ApplicationDetailResponse(
-        **application, job_content=job_content, resume=resume
+        **application,
+        job_content=job_content,
+        resume=resume,
+        interview_questions=interview_questions,
     )
 
 

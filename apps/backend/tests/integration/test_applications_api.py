@@ -116,6 +116,123 @@ class TestDetail:
         assert resp.status_code == 404
 
 
+class TestInterviewQuestions:
+    async def test_add_question_returns_it_in_detail_and_global_list(self, isolated_db):
+        card = await _seed_card(
+            isolated_db,
+            job_id="j1",
+            resume_id="r1",
+            company="Acme",
+            role="Backend Engineer",
+        )
+        async with _client() as client:
+            resp = await client.post(
+                f"/api/v1/applications/{card['application_id']}/interview-questions",
+                json={"question": "  How do you design an idempotent API?  "},
+            )
+        assert resp.status_code == 200
+        question = resp.json()
+        assert question["question"] == "How do you design an idempotent API?"
+        assert question["company"] == "Acme"
+        assert question["role"] == "Backend Engineer"
+
+        async with _client() as client:
+            detail = await client.get(f"/api/v1/applications/{card['application_id']}")
+            all_questions = await client.get("/api/v1/applications/interview-questions")
+        assert detail.status_code == 200
+        assert detail.json()["interview_questions"] == [question]
+        assert all_questions.status_code == 200
+        assert all_questions.json()["questions"] == [question]
+
+    async def test_adding_question_does_not_change_application_state(self, isolated_db):
+        card = await _seed_card(
+            isolated_db,
+            job_id="j1",
+            resume_id="r1",
+            status="interview",
+        )
+        async with _client() as client:
+            resp = await client.post(
+                f"/api/v1/applications/{card['application_id']}/interview-questions",
+                json={"question": "Walk me through your last project."},
+            )
+            detail = await client.get(f"/api/v1/applications/{card['application_id']}")
+        assert resp.status_code == 200
+        body = detail.json()
+        assert body["status"] == "interview"
+        assert body["position"] == card["position"]
+        assert body["applied_at"] == card["applied_at"]
+
+    async def test_blank_question_is_rejected(self, isolated_db):
+        card = await _seed_card(isolated_db)
+        async with _client() as client:
+            resp = await client.post(
+                f"/api/v1/applications/{card['application_id']}/interview-questions",
+                json={"question": "   "},
+            )
+        assert resp.status_code == 422
+
+    async def test_unknown_application_returns_404(self, isolated_db):
+        async with _client() as client:
+            resp = await client.post(
+                "/api/v1/applications/does-not-exist/interview-questions",
+                json={"question": "What is your biggest challenge?"},
+            )
+        assert resp.status_code == 404
+
+    async def test_question_and_interview_time_coexist_and_question_can_be_deleted(
+        self, isolated_db
+    ):
+        card = await _seed_card(
+            isolated_db,
+            job_id="j1",
+            resume_id="r1",
+            status="interview",
+            company="Acme",
+        )
+        interview_at = "2026-12-10T06:30:00.000Z"
+        async with _client() as client:
+            saved = await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"interview_at": interview_at},
+            )
+            created = await client.post(
+                f"/api/v1/applications/{card['application_id']}/interview-questions",
+                json={"question": "Why this team?"},
+            )
+            before_delete = await client.get(
+                f"/api/v1/applications/{card['application_id']}"
+            )
+            deleted = await client.delete(
+                f"/api/v1/applications/{card['application_id']}"
+                f"/interview-questions/{created.json()['question_id']}"
+            )
+            after_delete = await client.get(
+                f"/api/v1/applications/{card['application_id']}"
+            )
+
+        assert saved.status_code == 200
+        assert created.status_code == 200
+        assert before_delete.json()["interview_at"] == interview_at
+        assert before_delete.json()["interview_questions"] == [created.json()]
+        assert deleted.status_code == 200
+        assert after_delete.json()["interview_at"] == interview_at
+        assert after_delete.json()["interview_questions"] == []
+
+    async def test_delete_question_from_another_application_is_404(self, isolated_db):
+        first = await _seed_card(isolated_db, job_id="j1", resume_id="r1")
+        second = await _seed_card(isolated_db, job_id="j2", resume_id="r2")
+        question = await isolated_db.create_interview_question(
+            first["application_id"], "Question"
+        )
+        async with _client() as client:
+            resp = await client.delete(
+                f"/api/v1/applications/{second['application_id']}"
+                f"/interview-questions/{question['question_id']}"
+            )
+        assert resp.status_code == 404
+
+
 class TestUpdateAndMove:
     async def test_patch_moves_card_across_columns(self, isolated_db):
         a = await _seed_card(isolated_db, job_id="j1", resume_id="r1", status="applied")

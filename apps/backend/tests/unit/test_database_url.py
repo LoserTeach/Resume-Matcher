@@ -192,7 +192,12 @@ async def test_copy_rows_copies_every_table_once(tmp_path: Path) -> None:
             content="x", processed_data={"summary": "s"}, processing_status="ready"
         )
         job = await source.create_job("Engineer", resume["resume_id"])
-        await source.create_application(job_id=job["job_id"], resume_id="r1")
+        application = await source.create_application(
+            job_id=job["job_id"], resume_id="r1"
+        )
+        await source.create_interview_question(
+            application["application_id"], "Why this role?"
+        )
         await source.create_improvement(
             resume["resume_id"], "tailored-1", job["job_id"], [{"suggestion": "s"}]
         )

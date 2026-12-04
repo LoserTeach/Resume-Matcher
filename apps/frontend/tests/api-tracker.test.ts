@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  addInterviewQuestion,
   bulkUpdateStatus,
   bulkDeleteApplications,
   createApplication,
   deleteApplication,
+  deleteInterviewQuestion,
+  listInterviewQuestions,
   updateApplication,
 } from '@/lib/api/tracker';
 import { llmProviderToKeyProvider } from '@/lib/api/config';
@@ -83,6 +86,37 @@ describe('tracker API client', () => {
     expect(url).toContain('/applications');
     expect(options.method).toBe('POST');
     expect(JSON.parse(String(options.body))).toMatchObject({ resume_id: 'r1', status: 'saved' });
+  });
+
+  it('listInterviewQuestions GETs all recorded questions', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ questions: [{ question_id: 'q1' }] }), { status: 200 })
+    );
+    await expect(listInterviewQuestions()).resolves.toEqual([{ question_id: 'q1' }]);
+    const { url, options } = lastCall();
+    expect(url).toContain('/applications/interview-questions');
+    expect(options.method ?? 'GET').toBe('GET');
+  });
+
+  it('addInterviewQuestion POSTs to the application question endpoint', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ question_id: 'q1' }), { status: 200 })
+    );
+    await addInterviewQuestion('a1', 'Why this role?');
+    const { url, options } = lastCall();
+    expect(url).toContain('/applications/a1/interview-questions');
+    expect(options.method).toBe('POST');
+    expect(JSON.parse(String(options.body))).toEqual({ question: 'Why this role?' });
+  });
+
+  it('deleteInterviewQuestion DELETEs the selected question', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ message: 'ok', affected: 1 }), { status: 200 })
+    );
+    await deleteInterviewQuestion('a1', 'q1');
+    const { url, options } = lastCall();
+    expect(url).toContain('/applications/a1/interview-questions/q1');
+    expect(options.method).toBe('DELETE');
   });
 
   it('deleteApplication DELETEs /applications/{id}', async () => {
