@@ -145,6 +145,50 @@ class TestUpdateAndMove:
         assert body["notes"] == "Recruiter call Friday"
         assert body["company"] == "NewCo"
 
+    async def test_interview_time_round_trips_and_survives_status_change(
+        self, isolated_db
+    ):
+        card = await _seed_card(isolated_db, status="interview")
+        interview_at = "2026-12-10T06:30:00.000Z"
+        async with _client() as client:
+            saved = await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"interview_at": interview_at},
+            )
+            moved = await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"status": "response"},
+            )
+            detail = await client.get(f"/api/v1/applications/{card['application_id']}")
+
+        assert saved.status_code == 200
+        assert saved.json()["interview_at"] == interview_at
+        assert moved.status_code == 200
+        assert detail.json()["interview_at"] == interview_at
+
+    async def test_interview_time_can_be_cleared(self, isolated_db):
+        card = await _seed_card(isolated_db, status="interview")
+        async with _client() as client:
+            await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"interview_at": "2026-12-10T06:30:00.000Z"},
+            )
+            cleared = await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"interview_at": None},
+            )
+        assert cleared.status_code == 200
+        assert cleared.json()["interview_at"] is None
+
+    async def test_interview_time_requires_a_timezone(self, isolated_db):
+        card = await _seed_card(isolated_db, status="interview")
+        async with _client() as client:
+            resp = await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"interview_at": "2026-12-10T14:30:00"},
+            )
+        assert resp.status_code == 422
+
     async def test_patch_unknown_returns_404(self, isolated_db):
         async with _client() as client:
             resp = await client.patch("/api/v1/applications/nope", json={"notes": "x"})

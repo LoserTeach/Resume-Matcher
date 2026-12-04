@@ -54,6 +54,7 @@ const card = (overrides: Partial<Application> = {}): Application => ({
   company: 'ACME',
   role: 'Engineer',
   applied_at: daysAgo(10),
+  interview_at: null,
   notes: null,
   position: 0,
   created_at: '2026-01-01T00:00:00Z',

@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApplicationCard } from '@/components/tracker/application-card';
 import type { Application } from '@/lib/api/tracker';
+import { formatDate } from '@/lib/format-date';
 
 vi.mock('@/lib/i18n', () => ({
   useTranslations: () => ({ t: (key: string) => key, locale: 'en' }),
@@ -22,12 +23,17 @@ const application = {
   company: 'Acme',
   role: 'Engineer',
   applied_at: null,
+  interview_at: null,
 } as Application;
 
-function renderCard(props: { selected: boolean; sharedResume?: boolean }) {
+function renderCard(props: {
+  selected: boolean;
+  sharedResume?: boolean;
+  application?: Application;
+}) {
   return render(
     <ApplicationCard
-      application={application}
+      application={props.application ?? application}
       selected={props.selected}
       sharedResume={props.sharedResume ?? false}
       onToggleSelect={vi.fn()}
@@ -55,5 +61,32 @@ describe('ApplicationCard', () => {
     const badge = screen.getByText('tracker.card.sharedResume');
     expect(badge.querySelector('svg')).toHaveClass('size-4');
     expect(badge.querySelector('svg')).not.toHaveClass('size-3');
+  });
+
+  it('shows the saved interview time only on interview cards', () => {
+    const interviewAt = '2026-12-10T06:30:00.000Z';
+    const { rerender } = renderCard({
+      selected: false,
+      application: { ...application, status: 'interview', interview_at: interviewAt },
+    });
+    const expected = formatDate(interviewAt, 'en', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    expect(screen.getByText(/tracker\.modal\.interviewTime:/)).toHaveTextContent(expected);
+
+    rerender(
+      <ApplicationCard
+        application={{ ...application, status: 'response', interview_at: interviewAt }}
+        selected={false}
+        sharedResume={false}
+        onToggleSelect={vi.fn()}
+        onOpen={vi.fn()}
+      />
+    );
+    expect(screen.queryByText(/tracker\.modal\.interviewTime:/)).not.toBeInTheDocument();
   });
 });
