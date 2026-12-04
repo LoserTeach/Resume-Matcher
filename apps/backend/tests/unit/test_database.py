@@ -552,3 +552,42 @@ class TestDefaultMasterMigration:
                     )
         finally:
             engine.dispose()
+
+
+class TestApplicationMigration:
+    def test_existing_applications_table_gets_interview_at(
+        self, tmp_path: Path
+    ) -> None:
+        engine = make_sync_engine(tmp_path / "legacy.db")
+        try:
+            with engine.begin() as conn:
+                conn.exec_driver_sql(
+                    """
+                    CREATE TABLE applications (
+                        application_id TEXT PRIMARY KEY,
+                        job_id TEXT NOT NULL,
+                        resume_id TEXT NOT NULL,
+                        master_resume_id TEXT,
+                        status TEXT,
+                        company TEXT,
+                        role TEXT,
+                        applied_at TEXT,
+                        notes TEXT,
+                        position INTEGER,
+                        created_at TEXT,
+                        updated_at TEXT
+                    )
+                    """
+                )
+            init_models_sync(engine)
+            init_models_sync(engine)
+            with engine.begin() as conn:
+                columns = [
+                    column["name"]
+                    for column in conn.exec_driver_sql(
+                        "PRAGMA table_info(applications)"
+                    ).mappings()
+                ]
+            assert columns.count("interview_at") == 1
+        finally:
+            engine.dispose()

@@ -13,6 +13,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
@@ -29,6 +30,22 @@ interface CardDetailModalProps {
   onUpdated: () => void;
 }
 
+function toDateTimeLocalValue(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+}
+
+function toIsoDateTime(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 export function CardDetailModal({
   applicationId,
   open,
@@ -39,6 +56,7 @@ export function CardDetailModal({
   const router = useRouter();
   const [detail, setDetail] = useState<ApplicationDetail | null>(null);
   const [loading, setLoading] = useState(false);
+  const [interviewAt, setInterviewAt] = useState('');
   const [notes, setNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
@@ -54,6 +72,7 @@ export function CardDetailModal({
       .then((data) => {
         if (cancelled) return;
         setDetail(data);
+        setInterviewAt(toDateTimeLocalValue(data.interview_at));
         setNotes(data.notes ?? '');
         setNotesError(null);
       })
@@ -78,7 +97,13 @@ export function CardDetailModal({
     setSavingNotes(true);
     setNotesError(null);
     try {
-      await updateApplication(applicationId, { notes });
+      const updated = await updateApplication(applicationId, {
+        notes,
+        ...(detail?.status === 'interview' ? { interview_at: toIsoDateTime(interviewAt) } : {}),
+      });
+      setDetail((current) =>
+        current?.application_id === updated.application_id ? { ...current, ...updated } : current
+      );
       onUpdated();
     } catch {
       // Show a generic message — never echo raw backend error text inline,
@@ -118,6 +143,19 @@ export function CardDetailModal({
                 )}
               </div>
 
+              {detail.status === 'interview' && (
+                <div className="space-y-1">
+                  <Label htmlFor="card-interview-at">{t('tracker.modal.interviewTime')}</Label>
+                  <Input
+                    id="card-interview-at"
+                    type="datetime-local"
+                    step="60"
+                    value={interviewAt}
+                    onChange={(e) => setInterviewAt(e.target.value)}
+                  />
+                </div>
+              )}
+
               <div className="space-y-1">
                 <Label>{t('tracker.modal.jobDescription')}</Label>
                 <div className="max-h-48 overflow-y-auto whitespace-pre-wrap border border-ink bg-canvas p-3 text-sm">
@@ -150,7 +188,11 @@ export function CardDetailModal({
                         {t('common.saving')}
                       </>
                     ) : (
-                      t('tracker.modal.saveNotes')
+                      t(
+                        detail.status === 'interview'
+                          ? 'tracker.modal.saveDetails'
+                          : 'tracker.modal.saveNotes'
+                      )
                     )}
                   </Button>
                 </div>

@@ -48,6 +48,7 @@ export function ApplicationCard({
 
   const company = application.company?.trim();
   const role = application.role?.trim();
+  const interviewAt = application.status === 'interview' ? application.interview_at : null;
 
   return (
     <div ref={setNodeRef} style={style} className="transition-opacity">
@@ -76,6 +77,18 @@ export function ApplicationCard({
             {application.applied_at && (
               <p className="mt-1 font-mono text-xs uppercase tracking-wide text-steel tabular-nums">
                 {formatDate(application.applied_at, locale)}
+              </p>
+            )}
+            {interviewAt && (
+              <p className="mt-1 font-mono text-xs uppercase tracking-wide text-primary tabular-nums">
+                {t('tracker.modal.interviewTime')}:{' '}
+                {formatDate(interviewAt, locale, {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
               </p>
             )}
             {isFollowUpDue(application, now) && (
