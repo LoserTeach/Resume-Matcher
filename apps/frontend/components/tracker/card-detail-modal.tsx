@@ -20,7 +20,12 @@ import { StatusIndicator } from '@/components/ui/status-indicator';
 import { FollowUpPanel } from '@/components/tracker/follow-up-panel';
 import { useTranslations } from '@/lib/i18n';
 import { formatDate } from '@/lib/format-date';
-import { getApplicationDetail, updateApplication, type ApplicationDetail } from '@/lib/api/tracker';
+import {
+  addInterviewQuestion,
+  getApplicationDetail,
+  updateApplication,
+  type ApplicationDetail,
+} from '@/lib/api/tracker';
 
 interface CardDetailModalProps {
   applicationId: string | null;
@@ -42,6 +47,9 @@ export function CardDetailModal({
   const [notes, setNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
+  const [question, setQuestion] = useState('');
+  const [savingQuestion, setSavingQuestion] = useState(false);
+  const [questionError, setQuestionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open || !applicationId) {
@@ -56,6 +64,8 @@ export function CardDetailModal({
         setDetail(data);
         setNotes(data.notes ?? '');
         setNotesError(null);
+        setQuestion('');
+        setQuestionError(null);
       })
       .catch(() => {
         if (!cancelled) setDetail(null);
@@ -69,7 +79,7 @@ export function CardDetailModal({
   }, [open, applicationId]);
 
   // Keep textarea Enter from bubbling to dialog/global handlers.
-  const handleNotesKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter') e.stopPropagation();
   };
 
@@ -86,6 +96,29 @@ export function CardDetailModal({
       setNotesError(t('common.error'));
     } finally {
       setSavingNotes(false);
+    }
+  };
+
+  const handleAddQuestion = async () => {
+    if (!applicationId || !question.trim()) return;
+    const targetId = applicationId;
+    setSavingQuestion(true);
+    setQuestionError(null);
+    try {
+      const created = await addInterviewQuestion(targetId, question.trim());
+      setDetail((current) =>
+        current?.application_id === targetId
+          ? {
+              ...current,
+              interview_questions: [created, ...(current.interview_questions ?? [])],
+            }
+          : current
+      );
+      setQuestion('');
+    } catch {
+      setQuestionError(t('tracker.questions.addFailed'));
+    } finally {
+      setSavingQuestion(false);
     }
   };
 
@@ -131,7 +164,7 @@ export function CardDetailModal({
                   id="card-notes"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  onKeyDown={handleNotesKeyDown}
+                  onKeyDown={handleTextareaKeyDown}
                   placeholder={t('tracker.modal.notesPlaceholder')}
                   rows={3}
                 />
@@ -151,6 +184,53 @@ export function CardDetailModal({
                       </>
                     ) : (
                       t('tracker.modal.saveNotes')
+                    )}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="interview-question">{t('tracker.questions.currentTitle')}</Label>
+                {(detail.interview_questions ?? []).length > 0 ? (
+                  <ul className="space-y-2">
+                    {detail.interview_questions.map((item) => (
+                      <li
+                        key={item.question_id}
+                        className="whitespace-pre-wrap border border-ink bg-canvas p-3 text-sm text-ink-soft shadow-sw-nested"
+                      >
+                        {item.question}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="font-mono text-xs text-steel">
+                    {t('tracker.questions.currentEmpty')}
+                  </p>
+                )}
+                <Textarea
+                  id="interview-question"
+                  value={question}
+                  onChange={(e) => setQuestion(e.target.value)}
+                  onKeyDown={handleTextareaKeyDown}
+                  placeholder={t('tracker.questions.placeholder')}
+                  rows={2}
+                />
+                {questionError && <Alert tone="error">{questionError}</Alert>}
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleAddQuestion}
+                    disabled={savingQuestion || !question.trim()}
+                  >
+                    {savingQuestion ? (
+                      <>
+                        <SpinnerGap aria-hidden="true" className="animate-spin" />
+                        {t('tracker.questions.adding')}
+                      </>
+                    ) : (
+                      t('tracker.questions.add')
                     )}
                   </Button>
                 </div>

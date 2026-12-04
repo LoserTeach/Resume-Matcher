@@ -13,6 +13,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Float,
+    ForeignKey,
     Index,
     Integer,
     String,
@@ -178,6 +179,22 @@ class Application(Base):
     position: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
     updated_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
+
+
+class ApplicationInterviewQuestion(Base):
+    """An interview question manually recorded against a tracker card."""
+
+    __tablename__ = "application_interview_questions"
+
+    question_id: Mapped[str] = mapped_column(String, primary_key=True)
+    application_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("applications.application_id", ondelete="CASCADE"),
+        index=True,
+    )
+    question: Mapped[str] = mapped_column(Text)
+    # Internal ordering only: this is when the note was recorded, not an interview time.
+    created_at: Mapped[str] = mapped_column(String, default=_utcnow_iso)
 
 
 class ApiKey(Base):

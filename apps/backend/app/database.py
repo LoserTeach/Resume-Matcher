@@ -37,6 +37,7 @@ from app.db_url import validate_schema_name
 from app.models import (
     ApiKey,
     Application,
+    ApplicationInterviewQuestion,
     Improvement,
     Job,
     QueueItem,
@@ -300,6 +301,19 @@ class Database:
             "position": row.position,
             "created_at": row.created_at,
             "updated_at": row.updated_at,
+        }
+
+    @staticmethod
+    def _interview_question_to_dict(
+        row: ApplicationInterviewQuestion,
+        application: Application | None = None,
+    ) -> dict[str, Any]:
+        return {
+            "question_id": row.question_id,
+            "application_id": row.application_id,
+            "question": row.question,
+            "company": application.company if application else None,
+            "role": application.role if application else None,
         }
 
     @staticmethod
@@ -1343,6 +1357,51 @@ class Database:
             row = await session.get(Application, application_id)
             return self._application_to_dict(row) if row else None
 
+    async def create_interview_question(
+        self, application_id: str, question: str
+    ) -> dict[str, Any] | None:
+        """Record one question against an existing application."""
+        async with self._write_session() as session:
+            application = await session.get(Application, application_id)
+            if application is None:
+                return None
+            row = ApplicationInterviewQuestion(
+                question_id=str(uuid4()),
+                application_id=application_id,
+                question=question,
+                created_at=_now(),
+            )
+            session.add(row)
+            await session.commit()
+            return self._interview_question_to_dict(row, application)
+
+    async def list_interview_questions(
+        self, application_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        """List questions with their current application company and role."""
+        async with self._session() as session:
+            stmt = (
+                select(ApplicationInterviewQuestion, Application)
+                .join(
+                    Application,
+                    ApplicationInterviewQuestion.application_id
+                    == Application.application_id,
+                )
+                .order_by(
+                    ApplicationInterviewQuestion.created_at.desc(),
+                    ApplicationInterviewQuestion.question_id.desc(),
+                )
+            )
+            if application_id is not None:
+                stmt = stmt.where(
+                    ApplicationInterviewQuestion.application_id == application_id
+                )
+            result = await session.execute(stmt)
+            return [
+                self._interview_question_to_dict(question, application)
+                for question, application in result.all()
+            ]
+
     async def update_application(
         self, application_id: str, updates: dict[str, Any]
     ) -> dict[str, Any] | None:
@@ -1553,6 +1612,7 @@ class Database:
             async with self._write_session() as session:
                 await session.execute(delete(QueueItem))
                 await session.execute(delete(TailoringPreview))
+                await session.execute(delete(ApplicationInterviewQuestion))
                 await session.execute(delete(Application))
                 await session.execute(delete(Improvement))
                 await session.execute(delete(Job))

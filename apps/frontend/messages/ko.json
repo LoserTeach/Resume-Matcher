@@ -1446,6 +1446,20 @@
     "title": "지원 현황 트래커",
     "subtitle": "각 맞춤화된 이력서가 지원 파이프라인에서 어느 단계에 있는지 추적하세요.",
     "addApplication": "지원 추가",
+    "questions": {
+      "button": "면접 질문",
+      "title": "면접 질문",
+      "description": "모든 지원에서 기록한 면접 질문을 한곳에서 확인하세요.",
+      "emptyTitle": "아직 면접 질문이 없습니다",
+      "emptyDescription": "지원 카드를 열어 질문을 기록하세요.",
+      "loadFailed": "면접 질문을 불러오지 못했습니다.",
+      "currentTitle": "면접 질문",
+      "currentEmpty": "이 지원에는 아직 기록된 질문이 없습니다.",
+      "placeholder": "면접 질문 추가…",
+      "add": "질문 추가",
+      "adding": "추가 중…",
+      "addFailed": "이 면접 질문을 추가하지 못했습니다."
+    },
     "columns": {
       "saved": "저장됨",
       "applied": "지원 완료",

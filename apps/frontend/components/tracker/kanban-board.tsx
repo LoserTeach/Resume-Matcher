@@ -13,7 +13,15 @@ import {
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useReducedMotion } from 'motion/react';
-import { ArrowLeft, Plus, Gear, SpinnerGap, CaretLeft, CaretRight } from '@phosphor-icons/react';
+import {
+  ArrowLeft,
+  Plus,
+  Gear,
+  SpinnerGap,
+  CaretLeft,
+  CaretRight,
+  ChatCircleText,
+} from '@phosphor-icons/react';
 import { Button, buttonClass } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -34,6 +42,7 @@ import { CardDetailModal } from './card-detail-modal';
 import { ManualAddApplicationDialog } from './manual-add-application-dialog';
 import { planMove } from './reorder';
 import { ManageColumnsDialog } from './manage-columns-dialog';
+import { InterviewQuestionsDialog } from './interview-questions-dialog';
 import {
   readHiddenStatuses,
   toggleHiddenStatus,
@@ -62,6 +71,7 @@ export function KanbanBoard() {
   const [openCardId, setOpenCardId] = useState<string | null>(null);
   const [manualAddOpen, setManualAddOpen] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
+  const [questionsOpen, setQuestionsOpen] = useState(false);
   const [hiddenStatuses, setHiddenStatuses] = useState<Set<ApplicationStatus>>(() =>
     readHiddenStatuses()
   );
@@ -241,6 +251,10 @@ export function KanbanBoard() {
             <Gear aria-hidden="true" />
             {t('tracker.manage')}
           </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setQuestionsOpen(true)}>
+            <ChatCircleText aria-hidden="true" />
+            {t('tracker.questions.button')}
+          </Button>
           {showScrollControls && (
             <div className="flex items-center gap-3">
               <Button
@@ -380,6 +394,8 @@ export function KanbanBoard() {
         hiddenStatuses={hiddenStatuses}
         onToggle={handleToggleStatus}
       />
+
+      <InterviewQuestionsDialog open={questionsOpen} onOpenChange={setQuestionsOpen} />
     </div>
   );
 }

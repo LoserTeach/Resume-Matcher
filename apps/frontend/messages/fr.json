@@ -1446,6 +1446,20 @@
     "title": "Suivi des candidatures",
     "subtitle": "Suivez l'avancement de chaque CV personnalisé dans votre pipeline.",
     "addApplication": "Ajouter une candidature",
+    "questions": {
+      "button": "Questions d’entretien",
+      "title": "Questions d’entretien",
+      "description": "Toutes les questions enregistrées pour vos candidatures.",
+      "emptyTitle": "Aucune question d’entretien",
+      "emptyDescription": "Ouvrez une candidature pour en enregistrer une.",
+      "loadFailed": "Impossible de charger les questions d’entretien.",
+      "currentTitle": "Questions d’entretien",
+      "currentEmpty": "Aucune question n’est encore enregistrée pour cette candidature.",
+      "placeholder": "Ajouter une question d’entretien…",
+      "add": "Ajouter la question",
+      "adding": "Ajout…",
+      "addFailed": "Impossible d’ajouter cette question d’entretien."
+    },
     "columns": {
       "saved": "Enregistré",
       "applied": "Postulé",

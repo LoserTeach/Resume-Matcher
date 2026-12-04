@@ -432,6 +432,36 @@ class TestApplications:
         assert len(remaining) == 1
         assert remaining[0]["position"] == 0  # renumbered after delete
 
+    async def test_interview_questions_join_current_company_and_role(self, db):
+        a = await db.create_application(
+            job_id="j1",
+            resume_id="r1",
+            company="Acme",
+            role="Backend Engineer",
+        )
+        created = await db.create_interview_question(
+            a["application_id"], "How do you design an idempotent API?"
+        )
+
+        assert created == {
+            "question_id": created["question_id"],
+            "application_id": a["application_id"],
+            "question": "How do you design an idempotent API?",
+            "company": "Acme",
+            "role": "Backend Engineer",
+        }
+        assert await db.list_interview_questions(a["application_id"]) == [created]
+        assert await db.list_interview_questions() == [created]
+
+    async def test_deleting_application_cascades_to_interview_questions(self, db):
+        a = await db.create_application(job_id="j1", resume_id="r1")
+        await db.create_interview_question(
+            a["application_id"], "Tell me about a tradeoff."
+        )
+
+        assert await db.delete_application(a["application_id"]) is True
+        assert await db.list_interview_questions() == []
+
 
 class TestApiKeyStore:
     async def test_set_get_delete_ciphertext(self, db):
@@ -461,7 +491,8 @@ class TestStatsAndReset:
         monkeypatch.setattr("app.database.settings.data_dir", tmp_path)
         await db.create_resume(content="a")
         await db.create_job(content="jd")
-        await db.create_application(job_id="j1", resume_id="r1")
+        application = await db.create_application(job_id="j1", resume_id="r1")
+        await db.create_interview_question(application["application_id"], "Question")
         await db.reset_database()
         stats = await db.get_stats()
         assert stats["total_resumes"] == 0
@@ -469,6 +500,7 @@ class TestStatsAndReset:
         assert stats["has_master_resume"] is False
         # Applications are cleared too (no orphans after a full reset).
         assert await db.list_applications() == []
+        assert await db.list_interview_questions() == []
 
 
 class TestDefaultMasterMigration:

@@ -1446,6 +1446,20 @@
     "title": "申请追踪",
     "subtitle": "追踪每份定制简历在求职流程中的进展。",
     "addApplication": "添加申请",
+    "questions": {
+      "button": "面试题",
+      "title": "面试题",
+      "description": "统一查看所有申请中记录的面试题。",
+      "emptyTitle": "暂无面试题",
+      "emptyDescription": "打开一条申请记录即可添加。",
+      "loadFailed": "无法加载面试题。",
+      "currentTitle": "面试题",
+      "currentEmpty": "此申请还没有记录面试题。",
+      "placeholder": "添加一道面试题……",
+      "add": "添加题目",
+      "adding": "正在添加……",
+      "addFailed": "无法添加这道面试题。"
+    },
     "columns": {
       "saved": "已保存",
       "applied": "已投递",

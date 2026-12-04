@@ -65,6 +65,7 @@ const detail = (overrides: Partial<Application> = {}): ApplicationDetail => ({
   ...card(overrides),
   job_content: 'Build things.',
   resume: { resume_id: 'r1' },
+  interview_questions: [],
 });
 
 describe('isFollowUpDue', () => {

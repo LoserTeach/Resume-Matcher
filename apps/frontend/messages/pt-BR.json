@@ -1446,6 +1446,20 @@
     "title": "Acompanhamento de candidaturas",
     "subtitle": "Acompanhe em que etapa está cada currículo personalizado.",
     "addApplication": "Adicionar candidatura",
+    "questions": {
+      "button": "Perguntas de entrevista",
+      "title": "Perguntas de entrevista",
+      "description": "Todas as perguntas registradas nas suas candidaturas.",
+      "emptyTitle": "Ainda não há perguntas de entrevista",
+      "emptyDescription": "Abra uma candidatura para registrar uma pergunta.",
+      "loadFailed": "Não foi possível carregar as perguntas de entrevista.",
+      "currentTitle": "Perguntas de entrevista",
+      "currentEmpty": "Esta candidatura ainda não tem perguntas registradas.",
+      "placeholder": "Adicione uma pergunta de entrevista…",
+      "add": "Adicionar pergunta",
+      "adding": "Adicionando…",
+      "addFailed": "Não foi possível adicionar esta pergunta de entrevista."
+    },
     "columns": {
       "saved": "Salvo",
       "applied": "Enviado",
