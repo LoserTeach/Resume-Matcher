@@ -5,6 +5,7 @@ import {
   bulkDeleteApplications,
   createApplication,
   deleteApplication,
+  deleteInterviewQuestion,
   listInterviewQuestions,
   updateApplication,
 } from '@/lib/api/tracker';
@@ -61,11 +62,19 @@ describe('tracker API client', () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ application_id: 'x' }), { status: 200 })
     );
-    await updateApplication('x', { status: 'rejected', position: 0 });
+    await updateApplication('x', {
+      status: 'rejected',
+      position: 0,
+      interview_at: '2026-12-10T06:30:00.000Z',
+    });
     const { url, options } = lastCall();
     expect(url).toContain('/applications/x');
     expect(options.method).toBe('PATCH');
-    expect(JSON.parse(String(options.body))).toEqual({ status: 'rejected', position: 0 });
+    expect(JSON.parse(String(options.body))).toEqual({
+      status: 'rejected',
+      position: 0,
+      interview_at: '2026-12-10T06:30:00.000Z',
+    });
   });
 
   it('createApplication POSTs the manual-add payload', async () => {
@@ -98,6 +107,16 @@ describe('tracker API client', () => {
     expect(url).toContain('/applications/a1/interview-questions');
     expect(options.method).toBe('POST');
     expect(JSON.parse(String(options.body))).toEqual({ question: 'Why this role?' });
+  });
+
+  it('deleteInterviewQuestion DELETEs the selected question', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ message: 'ok', affected: 1 }), { status: 200 })
+    );
+    await deleteInterviewQuestion('a1', 'q1');
+    const { url, options } = lastCall();
+    expect(url).toContain('/applications/a1/interview-questions/q1');
+    expect(options.method).toBe('DELETE');
   });
 
   it('deleteApplication DELETEs /applications/{id}', async () => {

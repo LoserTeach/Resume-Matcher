@@ -297,6 +297,7 @@ class Database:
             "company": row.company,
             "role": row.role,
             "applied_at": row.applied_at,
+            "interview_at": row.interview_at,
             "notes": row.notes,
             "position": row.position,
             "created_at": row.created_at,
@@ -1402,6 +1403,18 @@ class Database:
                 for question, application in result.all()
             ]
 
+    async def delete_interview_question(
+        self, application_id: str, question_id: str
+    ) -> bool:
+        """Delete one question only when it belongs to the named application."""
+        async with self._write_session() as session:
+            row = await session.get(ApplicationInterviewQuestion, question_id)
+            if row is None or row.application_id != application_id:
+                return False
+            await session.delete(row)
+            await session.commit()
+            return True
+
     async def update_application(
         self, application_id: str, updates: dict[str, Any]
     ) -> dict[str, Any] | None:
@@ -1420,7 +1433,7 @@ class Database:
             new_status = updates.get("status", old_status)
             target_position = updates.get("position", None)
 
-            for key in ("company", "role", "applied_at", "notes"):
+            for key in ("company", "role", "applied_at", "interview_at", "notes"):
                 if key in updates:
                     setattr(row, key, updates[key])
 

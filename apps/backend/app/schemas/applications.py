@@ -1,5 +1,6 @@
 """Pydantic schemas for the Kanban application tracker."""
 
+from datetime import datetime
 from enum import Enum
 from typing import Any
 
@@ -34,6 +35,7 @@ class ApplicationResponse(BaseModel):
     company: str | None = None
     role: str | None = None
     applied_at: str | None = None
+    interview_at: str | None = None
     notes: str | None = None
     position: int
     created_at: str
@@ -115,6 +117,7 @@ class ApplicationUpdate(BaseModel):
     company: str | None = None
     role: str | None = None
     applied_at: str | None = None
+    interview_at: str | None = None
 
     @field_validator("status")
     @classmethod
@@ -122,6 +125,20 @@ class ApplicationUpdate(BaseModel):
         """Omission preserves status; an explicitly supplied null is invalid."""
         if value is None:
             raise ValueError("Status cannot be null")
+        return value
+
+    @field_validator("interview_at")
+    @classmethod
+    def validate_interview_at(cls, value: str | None) -> str | None:
+        """Accept only timezone-aware ISO-8601 interview timestamps."""
+        if value is None:
+            return None
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as error:
+            raise ValueError("Interview time must be an ISO-8601 datetime") from error
+        if parsed.tzinfo is None:
+            raise ValueError("Interview time must include a timezone")
         return value
 
 

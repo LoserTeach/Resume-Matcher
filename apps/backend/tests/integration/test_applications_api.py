@@ -180,6 +180,58 @@ class TestInterviewQuestions:
             )
         assert resp.status_code == 404
 
+    async def test_question_and_interview_time_coexist_and_question_can_be_deleted(
+        self, isolated_db
+    ):
+        card = await _seed_card(
+            isolated_db,
+            job_id="j1",
+            resume_id="r1",
+            status="interview",
+            company="Acme",
+        )
+        interview_at = "2026-12-10T06:30:00.000Z"
+        async with _client() as client:
+            saved = await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"interview_at": interview_at},
+            )
+            created = await client.post(
+                f"/api/v1/applications/{card['application_id']}/interview-questions",
+                json={"question": "Why this team?"},
+            )
+            before_delete = await client.get(
+                f"/api/v1/applications/{card['application_id']}"
+            )
+            deleted = await client.delete(
+                f"/api/v1/applications/{card['application_id']}"
+                f"/interview-questions/{created.json()['question_id']}"
+            )
+            after_delete = await client.get(
+                f"/api/v1/applications/{card['application_id']}"
+            )
+
+        assert saved.status_code == 200
+        assert created.status_code == 200
+        assert before_delete.json()["interview_at"] == interview_at
+        assert before_delete.json()["interview_questions"] == [created.json()]
+        assert deleted.status_code == 200
+        assert after_delete.json()["interview_at"] == interview_at
+        assert after_delete.json()["interview_questions"] == []
+
+    async def test_delete_question_from_another_application_is_404(self, isolated_db):
+        first = await _seed_card(isolated_db, job_id="j1", resume_id="r1")
+        second = await _seed_card(isolated_db, job_id="j2", resume_id="r2")
+        question = await isolated_db.create_interview_question(
+            first["application_id"], "Question"
+        )
+        async with _client() as client:
+            resp = await client.delete(
+                f"/api/v1/applications/{second['application_id']}"
+                f"/interview-questions/{question['question_id']}"
+            )
+        assert resp.status_code == 404
+
 
 class TestUpdateAndMove:
     async def test_patch_moves_card_across_columns(self, isolated_db):
@@ -209,6 +261,50 @@ class TestUpdateAndMove:
         body = resp.json()
         assert body["notes"] == "Recruiter call Friday"
         assert body["company"] == "NewCo"
+
+    async def test_interview_time_round_trips_and_survives_status_change(
+        self, isolated_db
+    ):
+        card = await _seed_card(isolated_db, status="interview")
+        interview_at = "2026-12-10T06:30:00.000Z"
+        async with _client() as client:
+            saved = await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"interview_at": interview_at},
+            )
+            moved = await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"status": "response"},
+            )
+            detail = await client.get(f"/api/v1/applications/{card['application_id']}")
+
+        assert saved.status_code == 200
+        assert saved.json()["interview_at"] == interview_at
+        assert moved.status_code == 200
+        assert detail.json()["interview_at"] == interview_at
+
+    async def test_interview_time_can_be_cleared(self, isolated_db):
+        card = await _seed_card(isolated_db, status="interview")
+        async with _client() as client:
+            await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"interview_at": "2026-12-10T06:30:00.000Z"},
+            )
+            cleared = await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"interview_at": None},
+            )
+        assert cleared.status_code == 200
+        assert cleared.json()["interview_at"] is None
+
+    async def test_interview_time_requires_a_timezone(self, isolated_db):
+        card = await _seed_card(isolated_db, status="interview")
+        async with _client() as client:
+            resp = await client.patch(
+                f"/api/v1/applications/{card['application_id']}",
+                json={"interview_at": "2026-12-10T14:30:00"},
+            )
+        assert resp.status_code == 422
 
     async def test_patch_unknown_returns_404(self, isolated_db):
         async with _client() as client:

@@ -1458,7 +1458,11 @@
       "placeholder": "Add an interview question…",
       "add": "Add question",
       "adding": "Adding…",
-      "addFailed": "Could not add this interview question."
+      "addFailed": "Could not add this interview question.",
+      "delete": "Delete",
+      "deleteAria": "Delete interview question: {question}",
+      "deleting": "Deleting…",
+      "deleteFailed": "Could not delete this interview question."
     },
     "columns": {
       "saved": "Saved",
@@ -1487,6 +1491,8 @@
       "notes": "Notes",
       "notesPlaceholder": "Add notes about this application…",
       "saveNotes": "Save notes",
+      "interviewTime": "Interview time",
+      "saveDetails": "Save details",
       "resumeUnavailable": "The applied resume is no longer available.",
       "loadFailed": "Could not load this application.",
       "editResume": "Edit resume"

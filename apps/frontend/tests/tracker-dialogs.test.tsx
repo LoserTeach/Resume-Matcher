@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CardDetailModal } from '@/components/tracker/card-detail-modal';
 import { ManualAddApplicationDialog } from '@/components/tracker/manual-add-application-dialog';
 import {
   addInterviewQuestion,
   createApplication,
+  deleteInterviewQuestion,
   getApplicationDetail,
   updateApplication,
   type ApplicationDetail,
@@ -22,6 +23,7 @@ vi.mock('@/lib/api/tracker', async (importOriginal) => ({
   createApplication: vi.fn(),
   updateApplication: vi.fn(),
   addInterviewQuestion: vi.fn(),
+  deleteInterviewQuestion: vi.fn(),
 }));
 
 const resume: ResumeListItem = {
@@ -45,6 +47,7 @@ const detail: ApplicationDetail = {
   company: 'ACME',
   role: 'Engineer',
   applied_at: '2026-03-15T00:00:00Z',
+  interview_at: null,
   notes: null,
   position: 0,
   created_at: '2026-01-01T00:00:00Z',
@@ -117,14 +120,48 @@ describe('CardDetailModal', () => {
     expect(screen.getByRole('status')).toHaveTextContent('common.loading');
   });
 
-  it('keeps the save-notes button named while it is saving', async () => {
+  it('keeps the save-details button named while it is saving', async () => {
     vi.mocked(getApplicationDetail).mockResolvedValue(detail);
     vi.mocked(updateApplication).mockReturnValue(new Promise(() => {}));
     render(<CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={vi.fn()} />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'tracker.modal.saveNotes' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'tracker.modal.saveDetails' }));
 
     expect(await screen.findByRole('button', { name: 'common.saving' })).toBeDisabled();
+  });
+
+  it('saves an interview time as a timezone-aware ISO timestamp', async () => {
+    const onUpdated = vi.fn();
+    vi.mocked(getApplicationDetail).mockResolvedValue(detail);
+    vi.mocked(updateApplication).mockResolvedValue({
+      ...detail,
+      interview_at: new Date('2026-12-10T14:30').toISOString(),
+    });
+    render(
+      <CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={onUpdated} />
+    );
+
+    fireEvent.change(await screen.findByLabelText('tracker.modal.interviewTime'), {
+      target: { value: '2026-12-10T14:30' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'tracker.modal.saveDetails' }));
+
+    await waitFor(() =>
+      expect(updateApplication).toHaveBeenCalledWith('a1', {
+        notes: '',
+        interview_at: new Date('2026-12-10T14:30').toISOString(),
+      })
+    );
+    expect(onUpdated).toHaveBeenCalled();
+  });
+
+  it('does not show the interview-time editor outside the interview stage', async () => {
+    vi.mocked(getApplicationDetail).mockResolvedValue({ ...detail, status: 'response' });
+    render(<CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={vi.fn()} />);
+
+    expect(await screen.findByText('tracker.columns.response')).toBeInTheDocument();
+    expect(screen.queryByLabelText('tracker.modal.interviewTime')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'tracker.modal.saveNotes' })).toBeInTheDocument();
   });
 
   it('shows the stage, a UI-locale date and a missing-resume warning', async () => {
@@ -166,5 +203,29 @@ describe('CardDetailModal', () => {
       'How do you handle conflicting priorities?'
     );
     expect(screen.getByText('tracker.columns.interview')).toBeInTheDocument();
+  });
+
+  it('deletes a question while keeping the interview time intact', async () => {
+    const question = {
+      question_id: 'q1',
+      application_id: 'a1',
+      question: 'Why this team?',
+      company: 'ACME',
+      role: 'Engineer',
+    };
+    vi.mocked(getApplicationDetail).mockResolvedValue({
+      ...detail,
+      interview_at: '2026-12-10T06:30:00.000Z',
+      interview_questions: [question],
+    });
+    vi.mocked(deleteInterviewQuestion).mockResolvedValue();
+    render(<CardDetailModal applicationId="a1" open onOpenChange={vi.fn()} onUpdated={vi.fn()} />);
+
+    expect(await screen.findByText('Why this team?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'tracker.questions.deleteAria' }));
+
+    await waitFor(() => expect(screen.queryByText('Why this team?')).not.toBeInTheDocument());
+    expect(deleteInterviewQuestion).toHaveBeenCalledWith('a1', 'q1');
+    expect(screen.getByLabelText('tracker.modal.interviewTime')).toHaveValue('2026-12-10T14:30');
   });
 });

@@ -1458,7 +1458,11 @@
       "placeholder": "面接質問を追加…",
       "add": "質問を追加",
       "adding": "追加中…",
-      "addFailed": "この面接質問を追加できませんでした。"
+      "addFailed": "この面接質問を追加できませんでした。",
+      "delete": "削除",
+      "deleteAria": "面接質問を削除: {question}",
+      "deleting": "削除中…",
+      "deleteFailed": "この面接質問を削除できませんでした。"
     },
     "columns": {
       "saved": "保存済み",
@@ -1487,6 +1491,8 @@
       "notes": "メモ",
       "notesPlaceholder": "この応募についてのメモを追加…",
       "saveNotes": "メモを保存",
+      "interviewTime": "面接日時",
+      "saveDetails": "詳細を保存",
       "resumeUnavailable": "応募した履歴書は利用できなくなりました。",
       "loadFailed": "この応募を読み込めませんでした。",
       "editResume": "履歴書を編集"

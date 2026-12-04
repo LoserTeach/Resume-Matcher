@@ -1458,7 +1458,11 @@
       "placeholder": "添加一道面试题……",
       "add": "添加题目",
       "adding": "正在添加……",
-      "addFailed": "无法添加这道面试题。"
+      "addFailed": "无法添加这道面试题。",
+      "delete": "删除",
+      "deleteAria": "删除面试题：{question}",
+      "deleting": "正在删除……",
+      "deleteFailed": "无法删除这道面试题。"
     },
     "columns": {
       "saved": "已保存",
@@ -1487,6 +1491,8 @@
       "notes": "备注",
       "notesPlaceholder": "为此申请添加备注……",
       "saveNotes": "保存备注",
+      "interviewTime": "面试时间",
+      "saveDetails": "保存详情",
       "resumeUnavailable": "所投递的简历已不可用。",
       "loadFailed": "无法加载此申请。",
       "editResume": "编辑简历"

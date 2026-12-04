@@ -29,6 +29,7 @@ export interface Application {
   company: string | null;
   role: string | null;
   applied_at: string | null;
+  interview_at: string | null;
   notes: string | null;
   position: number;
   created_at: string;
@@ -76,6 +77,7 @@ export interface ApplicationUpdate {
   company?: string;
   role?: string;
   applied_at?: string;
+  interview_at?: string | null;
 }
 
 export interface ApplicationActionResponse {
@@ -153,7 +155,15 @@ export async function addInterviewQuestion(
   return asJson<ApplicationInterviewQuestion>(res, 'Failed to add interview question');
 }
 
-// Update one card (status/position/notes/company/role/applied_at).
+export async function deleteInterviewQuestion(
+  applicationId: string,
+  questionId: string
+): Promise<void> {
+  const res = await apiDelete(`/applications/${applicationId}/interview-questions/${questionId}`);
+  await asJson<ApplicationActionResponse>(res, 'Failed to delete interview question');
+}
+
+// Update one card (status/position/notes/company/role/applied_at/interview_at).
 export async function updateApplication(
   id: string,
   payload: ApplicationUpdate

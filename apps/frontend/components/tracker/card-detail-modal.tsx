@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { SpinnerGap, PencilSimple } from '@phosphor-icons/react';
+import { SpinnerGap, PencilSimple, Trash } from '@phosphor-icons/react';
 import {
   Dialog,
   DialogBody,
@@ -13,6 +13,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Alert } from '@/components/ui/alert';
@@ -22,6 +23,7 @@ import { useTranslations } from '@/lib/i18n';
 import { formatDate } from '@/lib/format-date';
 import {
   addInterviewQuestion,
+  deleteInterviewQuestion,
   getApplicationDetail,
   updateApplication,
   type ApplicationDetail,
@@ -34,6 +36,22 @@ interface CardDetailModalProps {
   onUpdated: () => void;
 }
 
+function toDateTimeLocalValue(value: string | null): string {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (part: number) => String(part).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours()
+  )}:${pad(date.getMinutes())}`;
+}
+
+function toIsoDateTime(value: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
 export function CardDetailModal({
   applicationId,
   open,
@@ -44,11 +62,13 @@ export function CardDetailModal({
   const router = useRouter();
   const [detail, setDetail] = useState<ApplicationDetail | null>(null);
   const [loading, setLoading] = useState(false);
+  const [interviewAt, setInterviewAt] = useState('');
   const [notes, setNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
   const [notesError, setNotesError] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
   const [savingQuestion, setSavingQuestion] = useState(false);
+  const [deletingQuestionId, setDeletingQuestionId] = useState<string | null>(null);
   const [questionError, setQuestionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,9 +82,11 @@ export function CardDetailModal({
       .then((data) => {
         if (cancelled) return;
         setDetail(data);
+        setInterviewAt(toDateTimeLocalValue(data.interview_at));
         setNotes(data.notes ?? '');
         setNotesError(null);
         setQuestion('');
+        setDeletingQuestionId(null);
         setQuestionError(null);
       })
       .catch(() => {
@@ -88,7 +110,13 @@ export function CardDetailModal({
     setSavingNotes(true);
     setNotesError(null);
     try {
-      await updateApplication(applicationId, { notes });
+      const updated = await updateApplication(applicationId, {
+        notes,
+        ...(detail?.status === 'interview' ? { interview_at: toIsoDateTime(interviewAt) } : {}),
+      });
+      setDetail((current) =>
+        current?.application_id === updated.application_id ? { ...current, ...updated } : current
+      );
       onUpdated();
     } catch {
       // Show a generic message — never echo raw backend error text inline,
@@ -122,6 +150,30 @@ export function CardDetailModal({
     }
   };
 
+  const handleDeleteQuestion = async (questionId: string) => {
+    if (!applicationId) return;
+    const targetId = applicationId;
+    setDeletingQuestionId(questionId);
+    setQuestionError(null);
+    try {
+      await deleteInterviewQuestion(targetId, questionId);
+      setDetail((current) =>
+        current?.application_id === targetId
+          ? {
+              ...current,
+              interview_questions: (current.interview_questions ?? []).filter(
+                (item) => item.question_id !== questionId
+              ),
+            }
+          : current
+      );
+    } catch {
+      setQuestionError(t('tracker.questions.deleteFailed'));
+    } finally {
+      setDeletingQuestionId(null);
+    }
+  };
+
   const resumeAvailable = Boolean(detail?.resume);
 
   return (
@@ -150,6 +202,19 @@ export function CardDetailModal({
                   </span>
                 )}
               </div>
+
+              {detail.status === 'interview' && (
+                <div className="space-y-1">
+                  <Label htmlFor="card-interview-at">{t('tracker.modal.interviewTime')}</Label>
+                  <Input
+                    id="card-interview-at"
+                    type="datetime-local"
+                    step="60"
+                    value={interviewAt}
+                    onChange={(e) => setInterviewAt(e.target.value)}
+                  />
+                </div>
+              )}
 
               <div className="space-y-1">
                 <Label>{t('tracker.modal.jobDescription')}</Label>
@@ -183,7 +248,11 @@ export function CardDetailModal({
                         {t('common.saving')}
                       </>
                     ) : (
-                      t('tracker.modal.saveNotes')
+                      t(
+                        detail.status === 'interview'
+                          ? 'tracker.modal.saveDetails'
+                          : 'tracker.modal.saveNotes'
+                      )
                     )}
                   </Button>
                 </div>
@@ -196,9 +265,27 @@ export function CardDetailModal({
                     {detail.interview_questions.map((item) => (
                       <li
                         key={item.question_id}
-                        className="whitespace-pre-wrap border border-ink bg-canvas p-3 text-sm text-ink-soft shadow-sw-nested"
+                        className="flex items-start gap-3 border border-ink bg-canvas p-3 shadow-sw-nested"
                       >
-                        {item.question}
+                        <p className="min-w-0 flex-1 whitespace-pre-wrap text-sm text-ink-soft">
+                          {item.question}
+                        </p>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => handleDeleteQuestion(item.question_id)}
+                          disabled={deletingQuestionId === item.question_id}
+                          aria-label={t('tracker.questions.deleteAria', {
+                            question: item.question,
+                          })}
+                        >
+                          {deletingQuestionId === item.question_id ? (
+                            <SpinnerGap aria-hidden="true" className="animate-spin" />
+                          ) : (
+                            <Trash aria-hidden="true" />
+                          )}
+                        </Button>
                       </li>
                     ))}
                   </ul>

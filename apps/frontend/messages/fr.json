@@ -1458,7 +1458,11 @@
       "placeholder": "Ajouter une question d’entretien…",
       "add": "Ajouter la question",
       "adding": "Ajout…",
-      "addFailed": "Impossible d’ajouter cette question d’entretien."
+      "addFailed": "Impossible d’ajouter cette question d’entretien.",
+      "delete": "Supprimer",
+      "deleteAria": "Supprimer la question d’entretien : {question}",
+      "deleting": "Suppression…",
+      "deleteFailed": "Impossible de supprimer cette question d’entretien."
     },
     "columns": {
       "saved": "Enregistré",
@@ -1487,6 +1491,8 @@
       "notes": "Notes",
       "notesPlaceholder": "Ajoutez des notes sur cette candidature…",
       "saveNotes": "Enregistrer les notes",
+      "interviewTime": "Heure de l'entretien",
+      "saveDetails": "Enregistrer les détails",
       "resumeUnavailable": "Le CV soumis n'est plus disponible.",
       "loadFailed": "Impossible de charger cette candidature.",
       "editResume": "Modifier le CV"

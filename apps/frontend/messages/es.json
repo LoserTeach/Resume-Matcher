@@ -1458,7 +1458,11 @@
       "placeholder": "Añade una pregunta de entrevista…",
       "add": "Añadir pregunta",
       "adding": "Añadiendo…",
-      "addFailed": "No se pudo añadir esta pregunta de entrevista."
+      "addFailed": "No se pudo añadir esta pregunta de entrevista.",
+      "delete": "Eliminar",
+      "deleteAria": "Eliminar pregunta de entrevista: {question}",
+      "deleting": "Eliminando…",
+      "deleteFailed": "No se pudo eliminar esta pregunta de entrevista."
     },
     "columns": {
       "saved": "Guardado",
@@ -1487,6 +1491,8 @@
       "notes": "Notas",
       "notesPlaceholder": "Añade notas sobre esta candidatura…",
       "saveNotes": "Guardar notas",
+      "interviewTime": "Hora de la entrevista",
+      "saveDetails": "Guardar detalles",
       "resumeUnavailable": "El currículum enviado ya no está disponible.",
       "loadFailed": "No se pudo cargar esta candidatura.",
       "editResume": "Editar currículum"
